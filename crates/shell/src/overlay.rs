@@ -1353,8 +1353,9 @@ impl Overlay {
             Edge::Right => (w, h),
             Edge::Left => (0.0, h),
         };
-        // Slower and even at both ends than the usual fade, so that the light does not seem to appear at once.
-        let time = if on { motion.content_in().mul_f32(2.4) } else { motion.content_out().mul_f32(2.5) };
+        // Even at both ends, so that the light does not seem to appear at once, and quick, so that it answers the
+        // pointer at once.
+        let time = if on { motion.content_in().mul_f32(1.5) } else { motion.content_out().mul_f32(1.5) };
         let _ = self.corner.stay(x, y, on, time);
     }
     /// An island rises to meet the pointer.
