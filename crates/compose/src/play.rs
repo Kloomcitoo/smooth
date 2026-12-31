@@ -1,6 +1,6 @@
 //! What makes the bar feel alive: coming out from under the pointer, icons that give way and hop,
 //! light spreading from a click. All of it runs in the compositor. Sizes are physical pixels.
-use crate::glass::{fade, fade_late, go, go_at, scale, single, span, ui_color, Glass};
+use crate::glass::{fade, fade_late, fade_soft, go, go_at, scale, single, span, ui_color, Glass};
 use crate::{Bitmap, Gfx, Painter};
 use smooth_motion::Spring;
 use smooth_shapes::color::Color;
@@ -256,9 +256,11 @@ impl Touch {
         shine(&self.visual, &[(0.0, 0.0), (0.16, 1.0), (1.0, 0.0)], time)?;
         crate::glass::zoom(&self.visual, Some(0.35), 1.0, time)
     }
-    /// Lie with its middle at a point, and stay lit or dark until told again.
+    /// Lie with its middle at a point, and stay lit or dark until told again. It rises and falls evenly and grows a
+    /// little on the way, so that a light does not seem to appear at once.
     pub fn stay(&self, x: f32, y: f32, on: bool, time: Duration) -> Result<()> {
         self.visual.SetOffset(Vector3 { X: x - self.size.0 / 2.0, Y: y - self.size.1 / 2.0, Z: 0.0 })?;
-        fade(&self.visual, None, if on { 1.0 } else { 0.0 }, time, Duration::ZERO)
+        fade_soft(&self.visual, None, if on { 1.0 } else { 0.0 }, time, Duration::ZERO)?;
+        crate::glass::zoom(&self.visual, Some(0.86), 1.0, time)
     }
 }

@@ -124,8 +124,9 @@ pub fn in_the_middle(w: &What) -> bool {
 
 /// Room around the bar for its shadow, for magnified apps and for the light where the pointer calls it.
 const REACH: f32 = 40.0;
-/// How wide the light in the corner of the button for the desktop is.
-const CORNER: f32 = 170.0;
+/// How wide the light in the corner of the button for the desktop is: enough for its corner, and no more, so that it
+/// does not reach the islands of the bar.
+const CORNER: f32 = 120.0;
 
 /// Tie what is drawn to the edge of the window that stays where it is when the window gets larger or smaller.
 fn pin(desk: &ContainerVisual, edge: Edge, m: &Monitor) -> Result<()> {
@@ -314,9 +315,9 @@ impl Overlay {
         feeler.SetSize(Vector2 { X: 1.0, Y: 1.0 })?;
         desk.Children()?.InsertAtTop(&feeler)?;
         desk.Children()?.InsertAtTop(&touch.visual)?;
-        desk.Children()?.InsertAtTop(&bars)?;
-        // Over the islands, under whatever opens.
+        // Under the islands, so that the light never lies over their pills.
         desk.Children()?.InsertAtTop(&corner.visual)?;
+        desk.Children()?.InsertAtTop(&bars)?;
         desk.Children()?.InsertAtTop(&panels)?;
         let o = Overlay {
             ctx: Ctx { apps: 0, monitor: m.id, w: m.w as f32 / scale, h: m.h as f32 / scale },
@@ -1352,7 +1353,8 @@ impl Overlay {
             Edge::Right => (w, h),
             Edge::Left => (0.0, h),
         };
-        let time = if on { motion.content_in() } else { motion.content_out() };
+        // Slower and even at both ends than the usual fade, so that the light does not seem to appear at once.
+        let time = if on { motion.content_in().mul_f32(2.4) } else { motion.content_out().mul_f32(2.5) };
         let _ = self.corner.stay(x, y, on, time);
     }
     /// An island rises to meet the pointer.
