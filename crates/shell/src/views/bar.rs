@@ -156,6 +156,10 @@ pub fn draw(ui: &mut Ui, i: Island) {
             Island::Pill if upright => Some(s.detail.clone()),
             _ => None,
         };
+        // There is nothing to highlight: the corner itself glows instead.
+        if i == Island::ShowDesktop {
+            s.glow = None;
+        }
     }
     island(&mut Flow::new(Some(ui), sh, st, ctx, i), st, ctx, i);
 }
@@ -628,7 +632,8 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::Apps => return apps(f, st, ctx),
         Island::Tray => return tray(f, st, ctx),
         Island::Desktops => return desks(f, st),
-        Island::ShowDesktop => return f.add(H, |ui, r| ui.p.icon(g::SCREEN, r, 18.0, c.text)),
+        // No pill and no icon: it is only a light in the corner when the pointer comes near.
+        Island::ShowDesktop => return f.add(H, |_, _| {}),
         Island::Status => {
             f.gap(6.0);
             let chunk = |f: &mut Flow, label: &str, detail: String, tip: Option<String>, act: Act, draw: &mut dyn FnMut(&mut Flow)| {

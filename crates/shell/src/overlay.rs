@@ -124,6 +124,8 @@ pub fn in_the_middle(w: &What) -> bool {
 
 /// Room around the bar for its shadow, for magnified apps and for the light where the pointer calls it.
 const REACH: f32 = 40.0;
+/// How wide the light in the corner of the button for the desktop is.
+const CORNER: f32 = 170.0;
 
 /// Tie what is drawn to the edge of the window that stays where it is when the window gets larger or smaller.
 fn pin(desk: &ContainerVisual, edge: Edge, m: &Monitor) -> Result<()> {
@@ -235,6 +237,10 @@ pub struct Overlay {
     bars: ContainerVisual,
     panels: ContainerVisual,
     touch: Touch,
+    /// The light where the button for the desktop is, at the end of the bar.
+    corner: Touch,
+    /// Whether that light is on.
+    lit: bool,
     style: GlassStyle,
     wall: Option<Layer>,
     lens: Lens,
@@ -303,11 +309,14 @@ impl Overlay {
         pin(&desk, edge, m)?;
         let (bars, panels) = (c.CreateContainerVisual()?, c.CreateContainerVisual()?);
         let touch = Touch::new(gfx, edge.turn((620.0 * scale, 150.0 * scale)), Self::glow(st))?;
+        let corner = Touch::new(gfx, (CORNER * scale, CORNER * scale), st.pal.accent.alpha(0.4))?;
         let feeler = c.CreateSpriteVisual()?;
         feeler.SetSize(Vector2 { X: 1.0, Y: 1.0 })?;
         desk.Children()?.InsertAtTop(&feeler)?;
         desk.Children()?.InsertAtTop(&touch.visual)?;
         desk.Children()?.InsertAtTop(&bars)?;
+        // Over the islands, under whatever opens.
+        desk.Children()?.InsertAtTop(&corner.visual)?;
         desk.Children()?.InsertAtTop(&panels)?;
         let o = Overlay {
             ctx: Ctx { apps: 0, monitor: m.id, w: m.w as f32 / scale, h: m.h as f32 / scale },
@@ -328,6 +337,7 @@ impl Overlay {
             bars,
             panels,
             touch,
+            corner,
             style: GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st), edge.inward(-1.0))?,
             wall: None,
             lens: Lens::new(gfx)?,
@@ -338,6 +348,7 @@ impl Overlay {
             strip_tries: 0,
             bar: vec![],
             carriers: vec![],
+            lit: false,
             pop: None,
             sheet: None,
             menu: None,
@@ -446,7 +457,7 @@ impl Overlay {
         if let Some((l, _)) = self.line.take() {
             self.bars.Children()?.Remove(&l.visual)?;
         }
-        done.and(self.touch.tint(Self::glow(st)))
+        done.and(self.touch.tint(Self::glow(st))).and(self.corner.tint(st.pal.accent.alpha(0.4)))
     }
 
     /// Keep maximised windows off the bar.
@@ -539,7 +550,9 @@ impl Overlay {
             for (i, s) in &self.bar {
                 // A panel, a message that reaches out of the strip and what hangs on the pointer have glass of their own.
                 let flat = matches!(s.what, What::Island(_)) && self.edge.turn((s.rect.w, s.rect.h)).1 <= views::bar::PILL_H && held != Some(*i);
-                s.glass.bare(whole && flat, time)?;
+                // The button for the desktop is a light in the corner, not a pill: its glass only shows while it is held.
+                let bare = (whole && flat) || *i == Island::ShowDesktop && held != Some(*i);
+                s.glass.bare(bare, time)?;
             }
         }
         Ok(())
@@ -579,6 +592,10 @@ impl Overlay {
 
     /// Bring everything on this screen in line with the state.
     pub fn refresh(&mut self, st: &State, motion: Motion, shown: &Shown, dirty: u32) -> Result<()> {
+        // Its island may be away: then the corner is dark, whatever the pointer does.
+        if !self.side.shows(Island::ShowDesktop) {
+            self.corner_glow(st, motion, false);
+        }
         let sh = self.gfx.shared.clone();
         let mine = |p: &Option<Panel>| p.clone().filter(|p| p.monitor == self.m.id);
         let (panel, menu, tip) = (mine(&shown.panel), mine(&shown.menu), mine(&shown.picker).or_else(|| mine(&shown.tip)));
@@ -1321,6 +1338,22 @@ impl Overlay {
         }
         let r = self.edge.place(self.whole_screen(), Seat { at: at * self.scale, ..Default::default() });
         let _ = self.touch.at(r.x, r.y, time);
+    }
+    /// The light where the button for the desktop is, in the corner of the screen. `on`: the pointer is in that corner.
+    pub fn corner_glow(&mut self, st: &State, motion: Motion, on: bool) {
+        let on = on && self.side.shows(Island::ShowDesktop);
+        if std::mem::replace(&mut self.lit, on) == on {
+            return;
+        }
+        let (w, h) = self.whole_screen();
+        let (x, y) = match self.edge {
+            Edge::Bottom => (if st.rtl { 0.0 } else { w }, h),
+            Edge::Top => (if st.rtl { 0.0 } else { w }, 0.0),
+            Edge::Right => (w, h),
+            Edge::Left => (0.0, h),
+        };
+        let time = if on { motion.content_in() } else { motion.content_out() };
+        let _ = self.corner.stay(x, y, on, time);
     }
     /// An island rises to meet the pointer.
     pub fn lift(&self, i: Island, up: bool, motion: Motion) {

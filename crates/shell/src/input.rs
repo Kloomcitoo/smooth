@@ -426,12 +426,19 @@ impl App {
                 if slot == Slot::Bar(Island::Apps) {
                     self.screens[k].magnify(None, self.motion);
                 }
+                if slot == Slot::Bar(Island::ShowDesktop) {
+                    self.screens[k].corner_glow(&self.st, self.motion, false);
+                }
             }
         }
         if let Some((_, slot, place)) = hit {
             let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| s.page.hover(cx, place));
             if let (Slot::Bar(i), true) = (slot, was.is_none_or(|w| (w.0, w.1) != (win, slot))) {
                 self.screens[n].lift(i, true, self.motion);
+            }
+            // The corner for the desktop lights up while the pointer is in it.
+            if slot == Slot::Bar(Island::ShowDesktop) {
+                self.screens[n].corner_glow(&self.st, self.motion, true);
             }
             if over_apps && !matches!(was, Some((w, Slot::Bar(Island::Apps), _)) if w == win) {
                 self.screens[n].magnify(at, self.motion);
